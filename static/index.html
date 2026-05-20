@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TradingView Pine Script Generator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    header .logo {
+      font-size: 20px;
+      font-weight: 700;
+      color: #58a6ff;
+      letter-spacing: -0.5px;
+    }
+
+    header .subtitle {
+      font-size: 13px;
+      color: #8b949e;
+    }
+
+    .container {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      height: calc(100vh - 57px);
+    }
+
+    .panel {
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .panel-left {
+      border-right: 1px solid #30363d;
+    }
+
+    .panel-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #8b949e;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+
+    .mode-toggle {
+      display: flex;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .mode-btn {
+      flex: 1;
+      padding: 8px 16px;
+      background: transparent;
+      border: none;
+      color: #8b949e;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .mode-btn.active {
+      background: #1f6feb;
+      color: #fff;
+    }
+
+    .mode-btn:hover:not(.active) {
+      background: #21262d;
+      color: #e6edf3;
+    }
+
+    textarea {
+      flex: 1;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      color: #e6edf3;
+      font-size: 14px;
+      line-height: 1.6;
+      padding: 14px;
+      resize: none;
+      outline: none;
+      transition: border-color 0.15s;
+      font-family: inherit;
+    }
+
+    textarea:focus {
+      border-color: #1f6feb;
+    }
+
+    textarea::placeholder {
+      color: #484f58;
+    }
+
+    .generate-btn {
+      background: #1f6feb;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 12px 20px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .generate-btn:hover:not(:disabled) {
+      background: #388bfd;
+    }
+
+    .generate-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .output-wrapper {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      border-radius: 6px;
+      border: 1px solid #30363d;
+      background: #161b22;
+    }
+
+    .output-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: #1c2128;
+      border-bottom: 1px solid #30363d;
+    }
+
+    .output-lang {
+      font-size: 12px;
+      color: #8b949e;
+    }
+
+    .copy-btn {
+      background: #21262d;
+      border: 1px solid #30363d;
+      color: #8b949e;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .copy-btn:hover {
+      background: #30363d;
+      color: #e6edf3;
+    }
+
+    .copy-btn.copied {
+      border-color: #238636;
+      color: #3fb950;
+    }
+
+    #output {
+      width: 100%;
+      height: calc(100% - 37px);
+      background: transparent;
+      border: none;
+      color: #e6edf3;
+      font-size: 13px;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      line-height: 1.6;
+      padding: 14px;
+      resize: none;
+      outline: none;
+    }
+
+    .status-bar {
+      padding: 6px 20px;
+      background: #161b22;
+      border-top: 1px solid #30363d;
+      font-size: 12px;
+      color: #8b949e;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #8b949e;
+    }
+
+    .status-dot.thinking {
+      background: #d29922;
+      animation: pulse 1s ease-in-out infinite;
+    }
+
+    .status-dot.generating {
+      background: #1f6feb;
+      animation: pulse 1s ease-in-out infinite;
+    }
+
+    .status-dot.done {
+      background: #238636;
+    }
+
+    .status-dot.error {
+      background: #da3633;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    @media (max-width: 768px) {
+      .container {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 1fr;
+        height: auto;
+        min-height: calc(100vh - 57px);
+      }
+      .panel-left {
+        border-right: none;
+        border-bottom: 1px solid #30363d;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="logo">Pine Script Generator</div>
+      <div class="subtitle">Powered by Claude AI</div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="panel panel-left">
+      <div class="panel-label">Script Type</div>
+      <div class="mode-toggle">
+        <button class="mode-btn active" data-mode="indicator">Indicator</button>
+        <button class="mode-btn" data-mode="strategy">Strategy</button>
+      </div>
+
+      <div class="panel-label">Describe your indicator / strategy</div>
+      <textarea
+        id="description"
+        placeholder="Example: A momentum indicator that shows when RSI is overbought or oversold, with color-coded background highlighting and alert conditions. Add a 50-period EMA overlay and signal dots when price crosses it."
+      ></textarea>
+
+      <button class="generate-btn" id="generateBtn" onclick="generate()">
+        <div class="spinner" id="spinner"></div>
+        <span id="btnText">Generate Pine Script</span>
+      </button>
+    </div>
+
+    <div class="panel">
+      <div class="panel-label">Generated Pine Script</div>
+      <div class="output-wrapper">
+        <div class="output-toolbar">
+          <span class="output-lang">Pine Script v5</span>
+          <button class="copy-btn" id="copyBtn" onclick="copyCode()">Copy</button>
+        </div>
+        <textarea id="output" readonly placeholder="Your Pine Script code will appear here..."></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText">Ready</span>
+  </div>
+
+  <script>
+    let currentMode = "indicator";
+
+    document.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentMode = btn.dataset.mode;
+      });
+    });
+
+    function setStatus(state, text) {
+      const dot = document.getElementById("statusDot");
+      dot.className = "status-dot " + state;
+      document.getElementById("statusText").textContent = text;
+    }
+
+    function setLoading(loading) {
+      const btn = document.getElementById("generateBtn");
+      const spinner = document.getElementById("spinner");
+      const btnText = document.getElementById("btnText");
+      btn.disabled = loading;
+      spinner.style.display = loading ? "block" : "none";
+      btnText.textContent = loading ? "Generating..." : "Generate Pine Script";
+    }
+
+    async function generate() {
+      const description = document.getElementById("description").value.trim();
+      if (!description) {
+        alert("Please describe the indicator or strategy you want to create.");
+        return;
+      }
+
+      const output = document.getElementById("output");
+      output.value = "";
+      setLoading(true);
+      setStatus("thinking", "Claude is thinking...");
+
+      try {
+        const response = await fetch("/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ description, mode: currentMode }),
+        });
+
+        if (!response.ok) {
+          throw new Error(`Server error: ${response.status}`);
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let hasCode = false;
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop();
+
+          for (const line of lines) {
+            if (!line.startsWith("data: ")) continue;
+            try {
+              const data = JSON.parse(line.slice(6));
+              if (data.type === "thinking" && !hasCode) {
+                setStatus("thinking", "Claude is thinking...");
+              } else if (data.type === "text") {
+                if (!hasCode) {
+                  setStatus("generating", "Generating Pine Script...");
+                  hasCode = true;
+                }
+                output.value += data.text;
+                output.scrollTop = output.scrollHeight;
+              } else if (data.type === "done") {
+                setStatus("done", "Done — paste the code into TradingView's Pine Script editor");
+              } else if (data.type === "error") {
+                setStatus("error", "Error: " + data.message);
+              }
+            } catch (e) {
+              // ignore parse errors for incomplete chunks
+            }
+          }
+        }
+      } catch (err) {
+        setStatus("error", "Error: " + err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function copyCode() {
+      const output = document.getElementById("output");
+      if (!output.value) return;
+      navigator.clipboard.writeText(output.value).then(() => {
+        const btn = document.getElementById("copyBtn");
+        btn.textContent = "Copied!";
+        btn.classList.add("copied");
+        setTimeout(() => {
+          btn.textContent = "Copy";
+          btn.classList.remove("copied");
+        }, 2000);
+      });
+    }
+
+    document.getElementById("description").addEventListener("keydown", e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") generate();
+    });
+  </script>
+</body>
+</html>
